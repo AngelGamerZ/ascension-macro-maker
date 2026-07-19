@@ -1,0 +1,12 @@
+## Interface: 30300
+## Title: Macro Maker
+## Notes: Clickable macro creation wizard for Ascension WoW 3.3.5a
+## Author: Macro Maker Team
+## Version: 0.3.0
+## SavedVariables: MacroMakerDB
+
+Core.lua
+Data.lua
+Spellbook.lua
+MacroStore.lua
+UI.lua
