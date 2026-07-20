@@ -21,6 +21,12 @@ The addon reads the abilities your character actually knows directly from the in
 - Defer save requests made during combat until combat lockdown ends.
 - Warn when the client truncates a saved macro.
 
+## Screenshots
+<img width="2047" height="1237" alt="Screenshot 2026-07-20 175308" src="https://github.com/user-attachments/assets/2368301f-9f80-40a0-ab7e-2eb03672ebcf" />
+<img width="2049" height="1232" alt="Screenshot 2026-07-20 175314" src="https://github.com/user-attachments/assets/e6123d09-d905-428b-851a-11f3018d6bc1" />
+<img width="2042" height="1239" alt="Screenshot 2026-07-20 175321" src="https://github.com/user-attachments/assets/4f612b31-8b19-4eba-b78c-6a83e5329c8d" />
+
+
 ## Requirements
 
 - Ascension WoW
