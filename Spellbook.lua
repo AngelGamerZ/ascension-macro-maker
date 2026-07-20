@@ -1,7 +1,7 @@
 local MM = _G.MacroMaker
 
 local function Lower(text)
-    return string.lower(tostring(text or ""))
+    return MM:NormalizeSearch(text)
 end
 
 function MM:ScanSpellbook()
@@ -12,7 +12,7 @@ function MM:ScanSpellbook()
 
     for tabIndex = 1, tabCount do
         local tabName, tabTexture, offset, numSpells = GetSpellTabInfo(tabIndex)
-        local tab = { name = tabName or ("Category " .. tabIndex), texture = tabTexture, spells = {} }
+        local tab = { name = tabName or MM:Text("Category %d", tabIndex), texture = tabTexture, spells = {} }
         table.insert(self.spellTabs, tab)
         for slot = (offset or 0) + 1, (offset or 0) + (numSpells or 0) do
             local name, rank = GetSpellName(slot, BOOKTYPE_SPELL)

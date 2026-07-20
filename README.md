@@ -35,6 +35,16 @@ The addon reads the abilities your character actually knows directly from the in
 
 MacroMaker is designed for Ascension's client. It may also load on other 3.3.5a clients, but Ascension-specific features such as its Escape-menu integration, `@cursor`, and 511-byte macro limit may not be available there.
 
+## Languages
+
+MacroMaker automatically follows the language selected by the World of Warcraft client when the addon loads:
+
+- `deDE` uses the complete German interface.
+- `enUS` and `enGB` use the complete English interface.
+- Any unsupported locale, or a client that does not report a locale, falls back to English.
+
+Changing the client language requires a UI reload or client restart before MacroMaker selects the new language. Interface labels, command descriptions, templates, tooltips, dialogs, and status messages are localized. Macro commands and conditional tokens such as `/cast`, `#showtooltip`, and `[@mouseover]` remain unchanged so generated macros stay compatible. Ability names are read directly from the active client's spellbook and therefore already use the client's language.
+
 ## Installation
 
 ### From a release archive
@@ -62,6 +72,7 @@ Clone or download this repository, then copy these addon files into a folder nam
 MacroMaker/
 ├── MacroMaker.toc
 ├── Core.lua
+├── Locale.lua
 ├── Data.lua
 ├── Spellbook.lua
 ├── MacroStore.lua
@@ -168,6 +179,13 @@ Before publishing a release:
 ## Manual test checklist
 
 - [ ] Load the addon without Lua errors.
+- [ ] Start an English (`enUS` or `enGB`) client and confirm the complete interface and feedback messages are English.
+- [ ] Start a German (`deDE`) client and confirm the complete interface and feedback messages are German.
+- [ ] Confirm an unsupported or unavailable locale falls back to English without Lua errors.
+- [ ] Search for localized command, template, and category labels in both English and German.
+- [ ] Confirm longer German labels fit buttons, tabs, dropdowns, dialogs, and tooltips without being clipped.
+- [ ] Confirm generated macro commands and conditionals remain unchanged in both languages.
+- [ ] Confirm spell names inserted into macros match the active client's spellbook language.
 - [ ] Open and close the window with `/macromaker` and `/mmaker`.
 - [ ] Open MacroMaker from Ascension's Escape menu next to other addon entries.
 - [ ] Move the MacroMaker window and reopen it.

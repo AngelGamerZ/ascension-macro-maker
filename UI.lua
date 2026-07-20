@@ -1,4 +1,5 @@
 local MM = _G.MacroMaker
+local L = MM.L
 
 local function SetBackdrop(frame, alpha)
     frame:SetBackdrop({
@@ -47,7 +48,7 @@ function MM:UpdateCounter()
     if not self.bodyEdit then return end
     local length = string.len(self.bodyEdit:GetText() or "")
     local limit = (self.db and self.db.bodyLimit) or self.ASCENSION_BODY_LIMIT
-    self.counter:SetText(length .. " / " .. limit .. " Bytes")
+    self.counter:SetText(self:Format("UI_BYTES_FMT", length, limit))
     if length > limit then self.counter:SetTextColor(1, 0.2, 0.2) elseif length > limit - 40 then self.counter:SetTextColor(1, 0.75, 0.15) else self.counter:SetTextColor(0.55, 0.85, 1) end
 end
 
@@ -71,7 +72,7 @@ end
 
 function MM:SetTarget(token, label)
     self.selectedTarget = token
-    UIDropDownMenu_SetText(self.targetDropDown, label or "No fixed target")
+    UIDropDownMenu_SetText(self.targetDropDown, label or L.UI_NO_FIXED_TARGET)
     self:UpdateBuilderSummary()
 end
 
@@ -92,14 +93,14 @@ end
 function MM:UpdateBuilderSummary()
     if not self.builderSummary then return end
     local text = self:GetConditionText()
-    self.builderSummary:SetText(text == "" and "Conditions: none" or "Conditions: " .. text)
+    self.builderSummary:SetText(text == "" and L.UI_CONDITIONS_NONE or self:Format("UI_CONDITIONS_FMT", text))
 end
 
 function MM:BuildEntry(entry)
     if not entry then return end
     if entry.spellPicker then
         self:SelectCommand(entry)
-        self:Print("Command selected. Now click the desired spell.")
+        self:Print(L.UI_COMMAND_SELECTED)
         return
     end
     local value = Trim(self.argumentEdit:GetText())
@@ -116,7 +117,7 @@ function MM:BuildEntry(entry)
 end
 
 local function NormalizeAbilityName(text)
-    return string.lower(Trim(tostring(text or "")))
+    return MM:NormalizeSearch(Trim(tostring(text or "")))
 end
 
 local function NormalizeTexture(texture)
@@ -162,7 +163,7 @@ function MM:ClearSelectedCommand()
     self.selectedCommand = nil
     if self.cancelSelectionButton then self.cancelSelectionButton:Hide() end
     if self.selectionHint then
-        self.selectionHint:SetText("Search: spell, command, or category")
+        self.selectionHint:SetText(L.UI_SEARCH_HINT)
         self.selectionHint:SetTextColor(0.5, 0.6, 0.65)
     end
 end
@@ -172,7 +173,7 @@ function MM:SelectCommand(entry)
     if entry and entry.spellPicker then
         self.argumentEdit:SetText("")
         if self.selectionHint then
-            self.selectionHint:SetText("Pending: " .. entry.label .. " → select a spell")
+            self.selectionHint:SetText(self:Format("UI_PENDING_COMMAND_FMT", entry.label))
             self.selectionHint:SetTextColor(0.35, 1, 0.45)
         end
         if self.cancelSelectionButton then self.cancelSelectionButton:Show() end
@@ -181,7 +182,7 @@ function MM:SelectCommand(entry)
         self.argumentEdit:SetText(entry and entry.placeholder or "")
         self.argumentEdit:HighlightText()
         if self.selectionHint then
-            self.selectionHint:SetText("Selected: " .. (entry and entry.label or "no command"))
+            self.selectionHint:SetText(self:Format("UI_SELECTED_COMMAND_FMT", entry and entry.label or L.UI_NO_COMMAND))
             self.selectionHint:SetTextColor(0.65, 0.85, 1)
         end
     end
@@ -192,7 +193,7 @@ function MM:InsertSpellWithCommand(spell, entry)
     if entry.builder == "stance" then
         local stanceNumber = self:GetStanceNumberForSpell(spell)
         if not stanceNumber then
-            self:Print("The client did not identify this spell unambiguously as a stance or form. Please select a spell from the stance bar.")
+            self:Print(L.ERROR_STANCE_UNIDENTIFIED)
             return false
         end
         local condition = self:GetConditionText()
@@ -251,7 +252,7 @@ function MM:RefreshMacroList()
     if not self.macroRows then return end
     local rows, globalCount, characterCount = self:GetMacroRows()
     self.availableMacros = rows
-    self.slotLabel:SetText("Account " .. globalCount .. "/36  •  Character " .. characterCount .. "/18")
+    self.slotLabel:SetText(self:Format("UI_ACCOUNT_CHARACTER_SLOTS_FMT", globalCount, characterCount))
     local offset = FauxScrollFrame_GetOffset(self.macroScroll)
     for rowIndex, button in ipairs(self.macroRows) do
         local row = rows[offset + rowIndex]
@@ -267,20 +268,20 @@ function MM:RefreshMacroList()
 end
 
 function MM:GetBrowserRows()
-    local query = string.lower((self.searchQueries and self.searchQueries[self.browserMode]) or self.searchEdit:GetText() or "")
+    local query = self:NormalizeSearch((self.searchQueries and self.searchQueries[self.browserMode]) or self.searchEdit:GetText() or "")
     local rows = {}
     if self.browserMode == "spells" then
         return self:GetFilteredSpells(query, self.selectedSpellTab)
     elseif self.browserMode == "templates" then
         for _, entry in ipairs(self.templates) do
-            if query == "" or string.find(string.lower(entry.name .. " " .. entry.body), query, 1, true) then
+            if query == "" or string.find(self:NormalizeSearch(entry.name .. " " .. entry.body), query, 1, true) then
                 table.insert(rows, { name = entry.name, body = entry.body, kind = "template" })
             end
         end
     else
         for _, category in ipairs(self.commandCategories) do
             for _, entry in ipairs(category.entries) do
-                if query == "" or string.find(string.lower(entry.label .. " " .. entry.token .. " " .. category.name), query, 1, true) then
+                if query == "" or string.find(self:NormalizeSearch(entry.label .. " " .. entry.token .. " " .. category.name), query, 1, true) then
                     local copy = {}
                     for key, value in pairs(entry) do copy[key] = value end
                     copy.name, copy.category, copy.kind = entry.label, category.name, "command"
@@ -310,7 +311,7 @@ function MM:RefreshBrowser()
             if self.browserMode == "spells" then
                 button.icon:SetTexture(entry.texture or "Interface\\Icons\\INV_Misc_QuestionMark")
                 button.title:SetText(entry.name .. (entry.rank ~= "" and "  |cff888888" .. entry.rank .. "|r" or ""))
-                button.sub:SetText(entry.tab .. (entry.passive and " • Passive" or ""))
+                button.sub:SetText(entry.tab .. (entry.passive and " • " .. L.UI_PASSIVE or ""))
             elseif self.browserMode == "templates" then
                 button.icon:SetTexture("Interface\\Icons\\INV_Scroll_03")
                 button.title:SetText(entry.name)
@@ -324,7 +325,7 @@ function MM:RefreshBrowser()
         else button:Hide() end
     end
     FauxScrollFrame_Update(self.browserScroll, #rows, #self.browserRows, 42)
-    self.resultLabel:SetText(#rows .. " Treffer")
+    self.resultLabel:SetText(self:Format("UI_RESULTS_FMT", #rows))
 end
 
 function MM:RefreshSpellList()
@@ -409,7 +410,7 @@ function MM:RegisterEscapeMenuButton()
         end, nil, true)
     end)
     if not ok then
-        self:Print("ESC menu registration failed: " .. tostring(button))
+        self:Print(self:Format("ERROR_ESC_MENU_FMT", tostring(button)))
         return false
     end
 
@@ -459,7 +460,7 @@ end
 function MM:CreateUI()
     if self.UI then return end
     StaticPopupDialogs["MACROMAKER_CONFIRM_DELETE"] = {
-        text = "Delete the macro |cffffffff%s|r?",
+        text = L.UI_DELETE_CONFIRM_FMT,
         button1 = YES,
         button2 = NO,
         OnAccept = function(_, index) MM:RemoveMacro(index) end,
@@ -480,18 +481,18 @@ function MM:CreateUI()
     frame:Hide()
     self.UI = frame
 
-    local title = MakeLabel(frame, "Macro Maker", "large")
+    local title = MakeLabel(frame, L.UI_TITLE, "large")
     title:SetPoint("TOPLEFT", 20, -17)
-    local subtitle = MakeLabel(frame, "Ascension WoW • 3.3.5a • Click wizard + text editor")
+    local subtitle = MakeLabel(frame, L.UI_SUBTITLE)
     subtitle:SetTextColor(0.55, 0.75, 0.85) subtitle:SetPoint("LEFT", title, "RIGHT", 14, 0)
     local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -5, -5)
 
     local left = CreateFrame("Frame", nil, frame)
     left:SetPoint("TOPLEFT", 14, -48) left:SetWidth(205) left:SetHeight(616) SetBackdrop(left, 0.7)
-    local macrosTitle = MakeLabel(left, "Gespeicherte Macros") macrosTitle:SetPoint("TOPLEFT", 12, -12)
+    local macrosTitle = MakeLabel(left, L.UI_SAVED_MACROS) macrosTitle:SetPoint("TOPLEFT", 12, -12)
     self.slotLabel = MakeLabel(left, "") self.slotLabel:SetTextColor(0.6, 0.7, 0.75) self.slotLabel:SetPoint("TOPLEFT", 12, -31)
-    local newButton = MakeButton(left, "New Macro", 178, 25) newButton:SetPoint("TOPLEFT", 12, -51)
+    local newButton = MakeButton(left, L.UI_NEW_MACRO, 178, 25) newButton:SetPoint("TOPLEFT", 12, -51)
     newButton:SetScript("OnClick", function() MM:NewMacro() end)
 
     self.macroRows = {}
@@ -508,13 +509,13 @@ function MM:CreateUI()
         button:SetScript("OnEnter", function(self)
             local name, _, body = GetMacroInfo(self.index)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(name or "Macro", 1, 1, 1)
+            GameTooltip:SetText(name or L.UI_MACRO_FALLBACK, 1, 1, 1)
             if body and body ~= "" then GameTooltip:AddLine(body, 0.72, 0.72, 0.72, true) end
-            GameTooltip:AddLine("Left-click: edit", 0.65, 0.85, 1)
+            GameTooltip:AddLine(L.UI_EDIT_HINT, 0.65, 0.85, 1)
             if InCombatLockdown and InCombatLockdown() then
-                GameTooltip:AddLine("Dragging is disabled during combat.", 1, 0.25, 0.25)
+                GameTooltip:AddLine(L.UI_DRAG_DISABLED_COMBAT, 1, 0.25, 0.25)
             else
-                GameTooltip:AddLine("Drag: drop onto an action bar", 0.35, 1, 0.45)
+                GameTooltip:AddLine(L.UI_DRAG_HINT, 0.35, 1, 0.45)
             end
             GameTooltip:Show()
         end)
@@ -525,39 +526,39 @@ function MM:CreateUI()
     self.macroScroll:SetPoint("TOPLEFT", 8, -82) self.macroScroll:SetPoint("BOTTOMRIGHT", -25, 48)
     self.macroScroll:SetScript("OnVerticalScroll", function(self, offset) FauxScrollFrame_OnVerticalScroll(self, offset, 28, function() MM:RefreshMacroList() end) end)
 
-    local help = MakeLabel(left, "Click: edit  •  Drag: action bar") help:SetTextColor(0.45, 0.65, 0.7) help:SetPoint("BOTTOMLEFT", 12, 14)
+    local help = MakeLabel(left, L.UI_LIST_HELP) help:SetTextColor(0.45, 0.65, 0.7) help:SetPoint("BOTTOMLEFT", 12, 14)
 
     local main = CreateFrame("Frame", nil, frame)
     main:SetPoint("TOPLEFT", 225, -48) main:SetWidth(881) main:SetHeight(616) SetBackdrop(main, 0.7)
 
-    local nameLabel = MakeLabel(main, "Name") nameLabel:SetPoint("TOPLEFT", 13, -14)
+    local nameLabel = MakeLabel(main, L.UI_NAME) nameLabel:SetPoint("TOPLEFT", 13, -14)
     self.nameEdit = MakeInput(main, 190, 25) self.nameEdit:SetPoint("TOPLEFT", 13, -32) self.nameEdit:SetMaxLetters(16)
     self.characterCheck = CreateFrame("CheckButton", nil, main, "UICheckButtonTemplate")
     self.characterCheck:SetPoint("LEFT", self.nameEdit, "RIGHT", 12, 0) self.characterCheck:SetWidth(24) self.characterCheck:SetHeight(24)
-    local charLabel = MakeLabel(main, "Character only (new macros)") charLabel:SetPoint("LEFT", self.characterCheck, "RIGHT", 1, 0)
+    local charLabel = MakeLabel(main, L.UI_CHARACTER_ONLY) charLabel:SetPoint("LEFT", self.characterCheck, "RIGHT", 1, 0)
 
-    local limitButton = MakeButton(main, "Limit: " .. self.db.bodyLimit, 90, 24) limitButton:SetPoint("LEFT", charLabel, "RIGHT", 15, 0)
+    local limitButton = MakeButton(main, self:Format("UI_LIMIT_FMT", self.db.bodyLimit), 90, 24) limitButton:SetPoint("LEFT", charLabel, "RIGHT", 15, 0)
     limitButton:SetScript("OnClick", function(self)
         MM.db.bodyLimit = MM.db.bodyLimit == 511 and 255 or 511
-        self:SetText("Limit: " .. MM.db.bodyLimit)
+        self:SetText(MM:Format("UI_LIMIT_FMT", MM.db.bodyLimit))
         MM:UpdateCounter()
     end)
-    limitButton:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_BOTTOM") GameTooltip:SetText("Ascension supports 511 bytes as of June 25, 2026. Switch to 255 for an older client.", 1, 1, 1, 1, true) GameTooltip:Show() end)
+    limitButton:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_BOTTOM") GameTooltip:SetText(L.UI_LIMIT_NOTE, 1, 1, 1, 1, true) GameTooltip:Show() end)
     limitButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    local save = MakeButton(main, "Save", 100, 26) save:SetPoint("TOPRIGHT", -118, -30)
+    local save = MakeButton(main, L.UI_SAVE, 100, 26) save:SetPoint("TOPRIGHT", -118, -30)
     save:SetScript("OnClick", function() MM:SaveMacro(MM.selectedMacro, MM.nameEdit:GetText(), MM.bodyEdit:GetText(), MM.characterCheck:GetChecked()) end)
-    local delete = MakeButton(main, "Delete", 90, 26) delete:SetPoint("LEFT", save, "RIGHT", 7, 0)
+    local delete = MakeButton(main, L.UI_DELETE, 90, 26) delete:SetPoint("LEFT", save, "RIGHT", 7, 0)
     delete:SetScript("OnClick", function() MM:RequestRemoveMacro(MM.selectedMacro) end)
 
     local divider = main:CreateTexture(nil, "ARTWORK") divider:SetTexture(0.2, 0.35, 0.45, 0.7) divider:SetPoint("TOPLEFT", 12, -67) divider:SetPoint("TOPRIGHT", -12, -67) divider:SetHeight(1)
 
-    local builderTitle = MakeLabel(main, "Builder", "large") builderTitle:SetPoint("TOPLEFT", 14, -78)
-    local editorTitle = MakeLabel(main, "Macro-Text", "large") editorTitle:SetPoint("TOPLEFT", 522, -78)
+    local builderTitle = MakeLabel(main, L.UI_BUILDER, "large") builderTitle:SetPoint("TOPLEFT", 14, -78)
+    local editorTitle = MakeLabel(main, L.UI_MACRO_TEXT, "large") editorTitle:SetPoint("TOPLEFT", 522, -78)
 
-    self.commandTab = MakeButton(main, "Commands", 100, 24) self.commandTab:SetPoint("TOPLEFT", 13, -105)
-    self.spellTab = MakeButton(main, "Spells", 100, 24) self.spellTab:SetPoint("LEFT", self.commandTab, "RIGHT", 4, 0)
-    self.templateTab = MakeButton(main, "Templates", 100, 24) self.templateTab:SetPoint("LEFT", self.spellTab, "RIGHT", 4, 0)
+    self.commandTab = MakeButton(main, L.UI_COMMANDS, 100, 24) self.commandTab:SetPoint("TOPLEFT", 13, -105)
+    self.spellTab = MakeButton(main, L.UI_SPELLS, 100, 24) self.spellTab:SetPoint("LEFT", self.commandTab, "RIGHT", 4, 0)
+    self.templateTab = MakeButton(main, L.UI_TEMPLATES, 100, 24) self.templateTab:SetPoint("LEFT", self.spellTab, "RIGHT", 4, 0)
     self.commandTab:SetScript("OnClick", function() MM:SetBrowserMode("commands") end)
     self.spellTab:SetScript("OnClick", function() MM:SetBrowserMode("spells") end)
     self.templateTab:SetScript("OnClick", function() MM:SetBrowserMode("templates") end)
@@ -569,7 +570,7 @@ function MM:CreateUI()
         MM.searchQueries[MM.browserMode or "commands"] = self:GetText() or ""
         MM:RefreshBrowser()
     end)
-    self.selectionHint = MakeLabel(main, "Search: spell, command, or category") self.selectionHint:SetTextColor(0.5, 0.6, 0.65) self.selectionHint:SetPoint("LEFT", self.searchEdit, "RIGHT", 8, 0) self.selectionHint:SetWidth(145) self.selectionHint:SetJustifyH("LEFT")
+    self.selectionHint = MakeLabel(main, L.UI_SEARCH_HINT) self.selectionHint:SetTextColor(0.5, 0.6, 0.65) self.selectionHint:SetPoint("LEFT", self.searchEdit, "RIGHT", 8, 0) self.selectionHint:SetWidth(145) self.selectionHint:SetJustifyH("LEFT")
     self.cancelSelectionButton = MakeButton(main, "X", 24, 24)
     self.cancelSelectionButton:SetPoint("LEFT", self.selectionHint, "RIGHT", 3, 0)
     self.cancelSelectionButton:SetScript("OnClick", function() MM:ClearSelectedCommand() end)
@@ -578,7 +579,7 @@ function MM:CreateUI()
     self.spellTabDropDown = CreateFrame("Frame", "MacroMakerSpellTabDropDown", main, "UIDropDownMenuTemplate")
     self.spellTabDropDown:SetPoint("TOPLEFT", 300, -101) UIDropDownMenu_SetWidth(self.spellTabDropDown, 170)
     UIDropDownMenu_Initialize(self.spellTabDropDown, function()
-        local info = UIDropDownMenu_CreateInfo() info.text = "All" info.func = function() MM.selectedSpellTab = "All" MM:RefreshSpellList() end UIDropDownMenu_AddButton(info)
+        local info = UIDropDownMenu_CreateInfo() info.text = L.UI_ALL info.func = function() MM.selectedSpellTab = "All" MM:RefreshSpellList() end UIDropDownMenu_AddButton(info)
         for _, tab in ipairs(MM.spellTabs or {}) do
             info = UIDropDownMenu_CreateInfo() info.text = tab.name info.arg1 = tab.name info.func = function(_, name) MM.selectedSpellTab = name MM:RefreshSpellList() end UIDropDownMenu_AddButton(info)
         end
@@ -611,34 +612,34 @@ function MM:CreateUI()
     self.browserScroll:SetScript("OnVerticalScroll", function(self, offset) FauxScrollFrame_OnVerticalScroll(self, offset, 42, function() MM:RefreshBrowser() end) end)
     self.resultLabel = MakeLabel(main, "") self.resultLabel:SetPoint("TOPRIGHT", -405, -465) self.resultLabel:SetTextColor(0.5, 0.65, 0.7)
 
-    local targetLabel = MakeLabel(main, "Target") targetLabel:SetPoint("TOPLEFT", 13, -482)
+    local targetLabel = MakeLabel(main, L.UI_TARGET) targetLabel:SetPoint("TOPLEFT", 13, -482)
     self.targetDropDown = CreateFrame("Frame", "MacroMakerTargetDropDown", main, "UIDropDownMenuTemplate")
     self.targetDropDown:SetPoint("TOPLEFT", -2, -494) UIDropDownMenu_SetWidth(self.targetDropDown, 178)
     UIDropDownMenu_Initialize(self.targetDropDown, function()
-        local info = UIDropDownMenu_CreateInfo() info.text = "No fixed target" info.func = function() MM:SetTarget(nil, "No fixed target") end UIDropDownMenu_AddButton(info)
+        local info = UIDropDownMenu_CreateInfo() info.text = L.UI_NO_FIXED_TARGET info.func = function() MM:SetTarget(nil, L.UI_NO_FIXED_TARGET) end UIDropDownMenu_AddButton(info)
         for _, target in ipairs(MM.targets) do
             info = UIDropDownMenu_CreateInfo() info.text = target.label .. "  " .. target.token info.arg1 = target
             info.func = function(_, value) MM:SetTarget(value.token, value.label) end UIDropDownMenu_AddButton(info)
         end
     end)
-    self:SetTarget(nil, "No fixed target")
+    self:SetTarget(nil, L.UI_NO_FIXED_TARGET)
 
-    local conditionLabel = MakeLabel(main, "Conditions") conditionLabel:SetPoint("TOPLEFT", 210, -482)
+    local conditionLabel = MakeLabel(main, L.UI_CONDITIONS) conditionLabel:SetPoint("TOPLEFT", 210, -482)
     self.conditionDropDown = CreateFrame("Frame", "MacroMakerConditionDropDown", main, "UIDropDownMenuTemplate")
-    self.conditionDropDown:SetPoint("TOPLEFT", 195, -494) UIDropDownMenu_SetWidth(self.conditionDropDown, 177) UIDropDownMenu_SetText(self.conditionDropDown, "Select …")
+    self.conditionDropDown:SetPoint("TOPLEFT", 195, -494) UIDropDownMenu_SetWidth(self.conditionDropDown, 177) UIDropDownMenu_SetText(self.conditionDropDown, L.UI_SELECT)
     UIDropDownMenu_Initialize(self.conditionDropDown, function()
         for _, condition in ipairs(MM.conditions) do
             local info = UIDropDownMenu_CreateInfo() info.text = condition.label .. "  [" .. condition.token .. "]" info.arg1 = condition.token
             info.checked = MM:HasCondition(condition.token) info.keepShownOnClick = true
             info.func = function(_, token) MM:ToggleCondition(token) end UIDropDownMenu_AddButton(info)
         end
-        local clear = UIDropDownMenu_CreateInfo() clear.text = "Clear all" clear.func = function() MM.selectedConditions = {} MM:UpdateBuilderSummary() end UIDropDownMenu_AddButton(clear)
+        local clear = UIDropDownMenu_CreateInfo() clear.text = L.UI_CLEAR_ALL clear.func = function() MM.selectedConditions = {} MM:UpdateBuilderSummary() end UIDropDownMenu_AddButton(clear)
     end)
-    self.builderSummary = MakeLabel(main, "Conditions: none") self.builderSummary:SetPoint("TOPLEFT", 14, -541) self.builderSummary:SetWidth(470) self.builderSummary:SetJustifyH("LEFT")
+    self.builderSummary = MakeLabel(main, L.UI_CONDITIONS_NONE) self.builderSummary:SetPoint("TOPLEFT", 14, -541) self.builderSummary:SetWidth(470) self.builderSummary:SetJustifyH("LEFT")
 
     self.argumentEdit = MakeInput(main, 353, 27) self.argumentEdit:SetPoint("TOPLEFT", 13, -563)
     self.argumentEdit:SetScript("OnEnterPressed", function() MM:BuildEntry(MM.selectedCommand) end)
-    local add = MakeButton(main, "Add line", 105, 27) add:SetPoint("LEFT", self.argumentEdit, "RIGHT", 7, 0)
+    local add = MakeButton(main, L.UI_ADD_LINE, 105, 27) add:SetPoint("LEFT", self.argumentEdit, "RIGHT", 7, 0)
     add:SetScript("OnClick", function() MM:BuildEntry(MM.selectedCommand) end)
 
     local editorScroll = CreateFrame("ScrollFrame", "MacroMakerEditorScroll", main, "UIPanelScrollFrameTemplate")
@@ -652,12 +653,12 @@ function MM:CreateUI()
         MM:UpdateCounter()
     end)
 
-    self.counter = MakeLabel(main, "0 / 511 Bytes") self.counter:SetPoint("BOTTOMRIGHT", -32, 83)
+    self.counter = MakeLabel(main, self:Format("UI_BYTES_FMT", 0, 511)) self.counter:SetPoint("BOTTOMRIGHT", -32, 83)
     self.autoTooltip = CreateFrame("CheckButton", nil, main, "UICheckButtonTemplate")
     self.autoTooltip:SetPoint("BOTTOMLEFT", 520, 73) self.autoTooltip:SetWidth(24) self.autoTooltip:SetHeight(24) self.autoTooltip:SetChecked(true)
-    local autoLabel = MakeLabel(main, "Add #showtooltip for spells") autoLabel:SetPoint("LEFT", self.autoTooltip, "RIGHT", 1, 0)
+    local autoLabel = MakeLabel(main, L.UI_AUTO_TOOLTIP) autoLabel:SetPoint("LEFT", self.autoTooltip, "RIGHT", 1, 0)
 
-    local note = MakeLabel(main, "Note: Macros can only use supported conditionals; they cannot automatically evaluate cooldowns, health, or procs.")
+    local note = MakeLabel(main, L.UI_RESTRICTIONS_NOTE)
     note:SetTextColor(0.7, 0.62, 0.35) note:SetPoint("BOTTOMLEFT", 520, 45) note:SetWidth(335) note:SetJustifyH("LEFT")
 
     self.selectedConditions = {}

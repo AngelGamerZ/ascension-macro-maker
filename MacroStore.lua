@@ -1,4 +1,5 @@
 local MM = _G.MacroMaker
+local L = MM.L
 
 function MM:GetMacroRows()
     local rows = {}
@@ -17,11 +18,11 @@ end
 function MM:ValidateMacro(name, body)
     name = name or ""
     body = body or ""
-    if name == "" then return nil, "Please enter a name." end
-    if self:UTF8Length(name) > self.NAME_LIMIT then return nil, "The name may contain no more than 16 characters." end
-    if body == "" then return nil, "The macro is empty." end
+    if name == "" then return nil, L.ERROR_NAME_REQUIRED end
+    if self:UTF8Length(name) > self.NAME_LIMIT then return nil, L.ERROR_NAME_TOO_LONG end
+    if body == "" then return nil, L.ERROR_BODY_EMPTY end
     local limit = (self.db and self.db.bodyLimit) or self.ASCENSION_BODY_LIMIT
-    if string.len(body) > limit then return nil, "The body uses " .. string.len(body) .. " of " .. limit .. " bytes." end
+    if string.len(body) > limit then return nil, self:Format("ERROR_BODY_TOO_LONG_FMT", string.len(body), limit) end
     return true
 end
 
@@ -31,7 +32,7 @@ function MM:SaveMacro(index, name, body, character)
     local request = { index = index, name = name, body = body, character = character }
     if InCombatLockdown and InCombatLockdown() then
         self.pendingSave = request
-        self:Print("Save queued; it will run after combat ends.")
+        self:Print(L.STATUS_SAVE_QUEUED)
         return
     end
     self:CommitMacro(request)
@@ -63,21 +64,21 @@ function MM:CommitMacro(request)
         ok, result = pcall(CreateMacro, request.name, iconIndex, request.body, request.character and true or nil)
     end
     if not ok then
-        self:Print("Save failed: " .. tostring(result))
+        self:Print(self:Format("ERROR_SAVE_FAILED_FMT", tostring(result)))
         return
     end
     local macroIndex = type(result) == "number" and result or request.index
     if not macroIndex and GetMacroIndexByName then macroIndex = GetMacroIndexByName(request.name) end
     if not macroIndex or macroIndex == 0 then
-        self:Print("The macro was saved but could not be selected again.")
+        self:Print(L.WARN_MACRO_RESELECT)
         self:RefreshMacroList()
         return
     end
     local _, _, savedBody = GetMacroInfo(macroIndex)
     if savedBody and string.len(savedBody) < string.len(request.body) then
-        self:Print("Warning: The client truncated the body to " .. string.len(savedBody) .. " bytes. Please update Ascension or use the 255-byte profile.")
+        self:Print(self:Format("WARN_BODY_TRUNCATED_FMT", string.len(savedBody)))
     else
-        self:Print(request.index and "Macro aktualisiert." or "Macro erstellt.")
+        self:Print(request.index and L.STATUS_MACRO_UPDATED or L.STATUS_MACRO_CREATED)
     end
     self.selectedMacro = macroIndex
     self:RefreshMacroList()
@@ -85,16 +86,16 @@ end
 
 function MM:RemoveMacro(index)
     if not index then return end
-    if InCombatLockdown and InCombatLockdown() then self:Print("Macros cannot be deleted during combat.") return end
+    if InCombatLockdown and InCombatLockdown() then self:Print(L.ERROR_DELETE_COMBAT) return end
     local ok, reason = pcall(DeleteMacro, index)
-    if not ok then self:Print("Delete failed: " .. tostring(reason)) return end
+    if not ok then self:Print(self:Format("ERROR_DELETE_FAILED_FMT", tostring(reason))) return end
     self.selectedMacro = nil
     self:NewMacro()
     self:RefreshMacroList()
 end
 
 function MM:RequestRemoveMacro(index)
-    if not index then self:Print("Please select a macro first.") return end
+    if not index then self:Print(L.ERROR_SELECT_MACRO) return end
     StaticPopup_Show("MACROMAKER_CONFIRM_DELETE", GetMacroInfo(index), nil, index)
 end
 
@@ -102,16 +103,16 @@ function MM:PickupMacroForActionBar(index)
     if not index then return end
     local macroName = GetMacroInfo(index)
     if not macroName then
-        self:Print("The selected macro no longer exists.")
+        self:Print(L.ERROR_MACRO_MISSING)
         self:RefreshMacroList()
         return
     end
     if InCombatLockdown and InCombatLockdown() then
-        self:Print("Macros cannot be dragged to an action bar during combat.")
+        self:Print(L.ERROR_DRAG_COMBAT)
         return
     end
     if not PickupMacro then
-        self:Print("This client does not support PickupMacro.")
+        self:Print(L.ERROR_PICKUP_UNSUPPORTED)
         return
     end
     PickupMacro(index)

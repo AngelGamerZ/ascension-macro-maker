@@ -2,6 +2,15 @@
 
 All notable changes to MacroMaker are documented here.
 
+## 0.4.0 — 2026-07-20
+
+- Added automatic language selection based on the World of Warcraft client locale.
+- Added complete German (`deDE`) localization for the interface, command catalog, templates, tooltips, dialogs, and status messages.
+- Kept English as the default language for `enUS`, `enGB`, and every unsupported or unavailable locale.
+- Added localized German addon notes to the TOC metadata.
+- Kept macro commands, conditionals, and dynamically read spell names compatible with the active client.
+- Fixed the remaining mixed-language macro save confirmation.
+
 ## 0.3.0 — 2026-07-19
 
 - Translated the complete in-game interface, command catalog, templates, tooltips, validation messages, and addon metadata into English.

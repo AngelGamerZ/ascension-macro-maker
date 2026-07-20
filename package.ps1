@@ -16,7 +16,7 @@ $zipPath = Join-Path $OutputPath ("MacroMaker-" + $version + ".zip")
 New-Item -ItemType Directory -Path $stageAddon -Force | Out-Null
 New-Item -ItemType Directory -Path $OutputPath -Force | Out-Null
 
-$files = @("MacroMaker.toc", "Core.lua", "Data.lua", "Spellbook.lua", "MacroStore.lua", "UI.lua", "README.md", "CHANGELOG.md")
+$files = @("MacroMaker.toc", "Core.lua", "Locale.lua", "Data.lua", "Spellbook.lua", "MacroStore.lua", "UI.lua", "README.md", "CHANGELOG.md")
 foreach ($file in $files) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $stageAddon
 }
