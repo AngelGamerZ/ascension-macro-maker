@@ -372,24 +372,92 @@ function MM:RegisterEscapeMenuButton()
     return true
 end
 
+local function PlaceGameMenuButton(menu, button, anchor)
+    button:Hide()
+    local left, right, top, bottom = menu:GetLeft(), menu:GetRight(), menu:GetTop(), menu:GetBottom()
+    if not (left and right and top and bottom and top > bottom) then return end
+
+    local scale = menu:GetEffectiveScale()
+    if not scale or scale <= 0 then return end
+    local function edges(frame)
+        local l, r, t, b = frame:GetLeft(), frame:GetRight(), frame:GetTop(), frame:GetBottom()
+        local fs = frame:GetEffectiveScale()
+        if not (l and r and t and b and fs and fs > 0) then return end
+        local mult = fs / scale
+        return l * mult, r * mult, t * mult, b * mult
+    end
+
+    local al, ar, at, ab = edges(anchor)
+    if not al then return end
+    local width = math.min(ar - al, right - left - 4)
+    local height = at - ab
+    if width <= 0 or height <= 0 then return end
+    local center = math.max(left + 2 + width / 2, math.min(right - 2 - width / 2, (al + ar) / 2))
+    local lo, hi = center - width / 2, center + width / 2
+    local rows = {}
+    for _, child in ipairs({menu:GetChildren()}) do
+        if child ~= button and child:IsShown() and child:GetObjectType() == "Button" then
+            local l, r, t, b = edges(child)
+            if l and l < hi and r > lo then rows[#rows + 1] = { top = t, bottom = b } end
+        end
+    end
+    table.sort(rows, function(a, b) return a.top > b.top end)
+
+    local function findGap(start, needed)
+        local cursor = start
+        local floor = bottom + 3
+        for _, row in ipairs(rows) do
+            if row.bottom < cursor + 1 and row.top > floor then
+                local edge = math.max(floor, row.top + 1)
+                if cursor - edge >= needed then return (cursor + edge + needed) / 2 end
+                cursor = math.min(cursor, row.bottom - 1)
+            end
+        end
+        if cursor - floor >= needed then return (cursor + floor + needed) / 2 end
+    end
+
+    local afterReturn = math.min(top - 22, ab - 1)
+    local y = findGap(afterReturn, height) or findGap(top - 22, height)
+    if not y and height > 16 then
+        height = 16
+        y = findGap(afterReturn, height) or findGap(top - 22, height)
+    end
+    if not y then return end -- No safe space; the slash command remains available.
+    button:SetWidth(width)
+    button:SetHeight(height)
+    button:ClearAllPoints()
+    button:SetPoint("TOP", menu, "TOP", center - (left + right) / 2, y - top)
+    button:Show()
+end
+
 function MM:CreateGameMenuButton()
     if self:RegisterEscapeMenuButton() then return end
     if self.gameMenuButton or not GameMenuFrame or not GameMenuButtonMacros then return end
 
     local button = CreateFrame("Button", "GameMenuButtonMacroMaker", GameMenuFrame, "GameMenuButtonTemplate")
     button:SetText("MacroMaker")
-    -- Keep the entry in the ESC menu, aligned beside its bottom button.
-    -- Do not resize the shared menu: other addons own that layout.
     local anchor = GameMenuButtonContinue or GameMenuButtonMacros
-    button:SetHeight(anchor:GetHeight())
-    button:SetPoint("LEFT", anchor, "RIGHT", 8, 0)
-    button:Show()
+    button:Hide()
     button:SetScript("OnClick", function()
         PlaySound("igMainMenuOption")
         HideUIPanel(GameMenuFrame)
         MM:Toggle()
     end)
     self.gameMenuButton = button
+
+    -- Wait until the other addons have finished laying out the menu.
+    local menu = GameMenuFrame
+    local driver = CreateFrame("Frame", nil, UIParent)
+    driver:Hide()
+    driver:SetScript("OnUpdate", function(self)
+        self:Hide()
+        if menu:IsShown() and not MM.escapeMenuRegistered then
+            PlaceGameMenuButton(menu, button, anchor)
+        end
+    end)
+    menu:HookScript("OnShow", function() driver:Show() end)
+    menu:HookScript("OnHide", function() driver:Hide(); button:Hide() end)
+    if menu:IsShown() then driver:Show() end
 end
 
 function MM:CreateUI()

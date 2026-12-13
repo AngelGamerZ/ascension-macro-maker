@@ -2,6 +2,11 @@
 
 All notable changes to MacroMaker are documented here.
 
+## 0.4.2 - 2026-12-13
+
+- Place the MacroMaker button in an available row inside the classic Escape menu without resizing it or moving other buttons.
+- If no row fits, use /mmaker or /macromaker. Native Ascension menu registration is unchanged.
+
 ## 0.4.1 - 2026-12-13
 
 - Fixed the classic Escape menu fallback so MacroMaker never resizes the shared menu. The button sits alongside Return to Game instead.
