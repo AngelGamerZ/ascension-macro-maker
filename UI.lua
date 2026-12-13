@@ -352,54 +352,6 @@ function MM:SetBrowserMode(mode)
     self:RefreshBrowser()
 end
 
-local function FindBottomGameMenuButton(ownButton)
-    local lowest
-    local lowestBottom
-    local menuCenterX = GameMenuFrame:GetCenter()
-    local ownWidth = ownButton:GetWidth()
-    if not ownWidth or ownWidth <= 0 then ownWidth = 144 end
-
-    local children = { GameMenuFrame:GetChildren() }
-    for _, child in ipairs(children) do
-        if child ~= ownButton and child.IsShown and child:IsShown()
-            and child.GetObjectType and child:GetObjectType() == "Button" then
-            local width = child:GetWidth()
-            local height = child:GetHeight()
-            local centerX = child:GetCenter()
-            local position = child:GetBottom()
-            if width and height and centerX and position and menuCenterX
-                and width >= ownWidth * 0.75 and width <= ownWidth * 1.5
-                and height >= 18 and height <= 30
-                and math.abs(centerX - menuCenterX) <= 30
-                and (not lowestBottom or position < lowestBottom) then
-                lowest = child
-                lowestBottom = position
-            end
-        end
-    end
-    return lowest or GameMenuButtonContinue or GameMenuButtonMacros
-end
-
-function MM:RefreshGameMenuLayout()
-    if not self.gameMenuButton or not GameMenuFrame or not GameMenuFrame:IsShown() then return end
-
-    self.gameMenuBaseHeight = GameMenuFrame:GetHeight() or 240
-    local bottomButton = FindBottomGameMenuButton(self.gameMenuButton)
-    self.gameMenuButton:ClearAllPoints()
-    self.gameMenuButton:SetPoint("TOP", bottomButton, "BOTTOM", 0, -1)
-    self.gameMenuButton:Show()
-
-    local buttonHeight = self.gameMenuButton:GetHeight()
-    if not buttonHeight or buttonHeight <= 0 then buttonHeight = 21 end
-    self.gameMenuAddedHeight = buttonHeight + 1
-    GameMenuFrame:SetHeight(self.gameMenuBaseHeight + self.gameMenuAddedHeight)
-    self.gameMenuHeightApplied = true
-end
-
-function MM:ScheduleGameMenuLayout()
-    if self.gameMenuLayoutDriver then self.gameMenuLayoutDriver:Show() end
-end
-
 function MM:RegisterEscapeMenuButton()
     if self.escapeMenuRegistered then return true end
     if not EscapeMenu or not EscapeMenu.AddButton or not EscapeMenuSection or not EscapeMenuSection.AddOns then return false end
@@ -426,7 +378,11 @@ function MM:CreateGameMenuButton()
 
     local button = CreateFrame("Button", "GameMenuButtonMacroMaker", GameMenuFrame, "GameMenuButtonTemplate")
     button:SetText("MacroMaker")
-    button:SetPoint("TOP", GameMenuButtonMacros, "BOTTOM", 0, -1)
+    -- Keep the entry in the ESC menu, aligned beside its bottom button.
+    -- Do not resize the shared menu: other addons own that layout.
+    local anchor = GameMenuButtonContinue or GameMenuButtonMacros
+    button:SetHeight(anchor:GetHeight())
+    button:SetPoint("LEFT", anchor, "RIGHT", 8, 0)
     button:Show()
     button:SetScript("OnClick", function()
         PlaySound("igMainMenuOption")
@@ -434,27 +390,6 @@ function MM:CreateGameMenuButton()
         MM:Toggle()
     end)
     self.gameMenuButton = button
-
-    local driver = CreateFrame("Frame", nil, UIParent)
-    driver:Hide()
-    driver:SetScript("OnUpdate", function(self)
-        self:Hide()
-        MM:RefreshGameMenuLayout()
-    end)
-    self.gameMenuLayoutDriver = driver
-
-    if GameMenuFrame.HookScript then
-        GameMenuFrame:HookScript("OnShow", function()
-            MM:ScheduleGameMenuLayout()
-        end)
-        GameMenuFrame:HookScript("OnHide", function()
-            if MM.gameMenuHeightApplied and MM.gameMenuBaseHeight then
-                GameMenuFrame:SetHeight(MM.gameMenuBaseHeight)
-            end
-            MM.gameMenuHeightApplied = nil
-            if MM.gameMenuLayoutDriver then MM.gameMenuLayoutDriver:Hide() end
-        end)
-    end
 end
 
 function MM:CreateUI()

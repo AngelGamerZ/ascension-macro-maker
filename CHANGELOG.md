@@ -2,6 +2,11 @@
 
 All notable changes to MacroMaker are documented here.
 
+## 0.4.1 - 2026-12-13
+
+- Fixed the classic Escape menu fallback so MacroMaker never resizes the shared menu. The button sits alongside Return to Game instead.
+- Kept the native Ascension Escape menu integration unchanged.
+
 ## 0.4.0 — 2026-07-20
 
 - Added automatic language selection based on the World of Warcraft client locale.
